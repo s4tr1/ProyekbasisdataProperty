@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PropertiDB — Sistem Manajemen Properti</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14; --surface: #161922; --border: #252a35;
+    --accent: #f0a500; --accent2: #e05c1a; --text: #e8eaf0; --muted: #6b7280;
+    --success: #22c55e; --warning: #f59e0b; --danger: #ef4444; --booking: #3b82f6;
+    --radius: 10px; --font-head: 'Syne', sans-serif; --font-body: 'DM Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font-body); font-size: 14px; min-height: 100vh; }
+  .layout { display: flex; min-height: 100vh; }
+  .sidebar { width: 240px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; position: fixed; top: 0; left: 0; height: 100vh; z-index: 100; }
+  .sidebar-logo { padding: 28px 24px 20px; border-bottom: 1px solid var(--border); }
+  .sidebar-logo h1 { font-family: var(--font-head); font-size: 20px; font-weight: 800; letter-spacing: -0.5px; color: var(--accent); }
+  .sidebar-logo span { color: var(--text); font-weight: 400; }
+  .sidebar-logo p { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .conn-status { display:flex; align-items:center; gap:6px; font-size:11px; margin-top:8px; }
+  .conn-dot { width:7px; height:7px; border-radius:50%; background:var(--muted); }
+  .conn-dot.ok { background:var(--success); box-shadow:0 0 6px var(--success); }
+  .conn-dot.bad { background:var(--danger); }
+  .nav { padding: 16px 12px; flex: 1; }
+  .nav-section-label { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); padding: 12px 12px 6px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: var(--radius); cursor: pointer; color: var(--muted); font-size: 13.5px; transition: all .15s; user-select: none; }
+  .nav-item:hover { background: rgba(240,165,0,.08); color: var(--text); }
+  .nav-item.active { background: rgba(240,165,0,.12); color: var(--accent); font-weight: 500; }
+  .nav-item .icon { font-size: 16px; width: 20px; text-align: center; }
+  .main { margin-left: 240px; flex: 1; }
+  .topbar { padding: 20px 32px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--bg); position: sticky; top: 0; z-index: 50; }
+  .topbar-title { font-family: var(--font-head); font-size: 20px; font-weight: 700; }
+  .topbar-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .btn { padding: 8px 18px; border-radius: var(--radius); border: none; font-family: var(--font-body); font-size: 13px; font-weight: 500; cursor: pointer; transition: all .15s; }
+  .btn-primary { background: var(--accent); color: #0d0f14; }
+  .btn-primary:hover { background: #fbbf24; }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+  .btn-danger { background: transparent; color: var(--danger); border: 1px solid rgba(239,68,68,.3); }
+  .btn-danger:hover { background: rgba(239,68,68,.1); }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+  .page { display: none; padding: 28px 32px; }
+  .page.active { display: block; }
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; position: relative; overflow: hidden; }
+  .stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--accent); }
+  .stat-card.blue::before { background: var(--booking); }
+  .stat-card.green::before { background: var(--success); }
+  .stat-card.red::before { background: var(--danger); }
+  .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; }
+  .stat-value { font-family: var(--font-head); font-size: 28px; font-weight: 700; margin-top: 6px; }
+  .stat-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  .card-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .card-title { font-family: var(--font-head); font-size: 14px; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; }
+  th { padding: 10px 16px; text-align: left; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); border-bottom: 1px solid var(--border); background: rgba(255,255,255,.02); }
+  td { padding: 12px 16px; border-bottom: 1px solid rgba(37,42,53,.6); font-size: 13px; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+  .badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 500; }
+  .badge-tersedia { background: rgba(34,197,94,.15); color: var(--success); }
+  .badge-terjual { background: rgba(107,114,128,.15); color: var(--muted); }
+  .badge-booking { background: rgba(59,130,246,.15); color: var(--booking); }
+  .badge-rumah { background: rgba(240,165,0,.12); color: var(--accent); }
+  .badge-apartemen { background: rgba(224,92,26,.12); color: var(--accent2); }
+  .badge-tanah { background: rgba(34,197,94,.12); color: var(--success); }
+  .badge-jual { background: rgba(239,68,68,.12); color: var(--danger); }
+  .search-bar { display: flex; gap: 10px; margin-bottom: 20px; align-items: center; }
+  .search-input { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 9px 14px; color: var(--text); font-family: var(--font-body); font-size: 13px; outline: none; }
+  .search-input:focus { border-color: var(--accent); }
+  select.search-input { cursor: pointer; }
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 200; align-items: center; justify-content: center; padding: 20px; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; width: 100%; max-width: 520px; }
+  .modal-header { padding: 20px 24px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .modal-title { font-family: var(--font-head); font-size: 16px; font-weight: 700; }
+  .modal-close { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 20px; }
+  .modal-body { padding: 20px 24px; max-height: 60vh; overflow-y: auto; }
+  .modal-footer { padding: 14px 24px; border-top: 1px solid var(--border); display: flex; gap: 10px; justify-content: flex-end; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-full { grid-column: 1/-1; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-label { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .form-input { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; color: var(--text); font-family: var(--font-body); font-size: 13px; outline: none; }
+  .form-input:focus { border-color: var(--accent); }
+  #toast { position: fixed; bottom: 24px; right: 24px; background: var(--success); color: #0d0f14; padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 500; z-index: 999; opacity: 0; transform: translateY(10px); transition: all .25s; pointer-events: none; }
+  #toast.show { opacity: 1; transform: translateY(0); }
+  #toast.error { background: var(--danger); color: #fff; }
+  .loading-row td { text-align:center; color:var(--muted); padding:24px; }
+  .api-tag { font-size:10px; color:var(--muted); font-family:monospace; background:var(--bg); padding:2px 6px; border-radius:4px; margin-left:8px; }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <h1>Properti<span>DB</span></h1>
+      <p>Terhubung ke PostgreSQL</p>
+      <div class="conn-status"><span class="conn-dot" id="conn-dot"></span><span id="conn-text">Mengecek koneksi...</span></div>
+    </div>
+    <nav class="nav">
+      <div class="nav-section-label">Menu Utama</div>
+      <div class="nav-item active" onclick="nav('dashboard')"><span class="icon">📊</span> Dashboard</div>
+      <div class="nav-item" onclick="nav('properti')"><span class="icon">🏠</span> Properti</div>
+      <div class="nav-item" onclick="nav('agen')"><span class="icon">👤</span> Agen</div>
+      <div class="nav-item" onclick="nav('pembeli')"><span class="icon">🛒</span> Pembeli</div>
+      <div class="nav-section-label">Transaksi</div>
+      <div class="nav-item" onclick="nav('transaksi')"><span class="icon">📋</span> Semua Transaksi</div>
+      <div class="nav-item" onclick="nav('booking')"><span class="icon">📅</span> Booking</div>
+      <div class="nav-item" onclick="nav('jualBeli')"><span class="icon">💰</span> Jual Beli</div>
+    </nav>
+  </aside>
+
+  <main class="main">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="topbar">
+        <div><div class="topbar-title">Dashboard</div><div class="topbar-sub">Ringkasan sistem properti <span class="api-tag">GET /api/transaksi/stats</span></div></div>
+      </div>
+      <div style="padding:28px 32px;">
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-label">Total Properti</div><div class="stat-value" id="stat-total-properti">-</div><div class="stat-sub">Semua tipe</div></div>
+          <div class="stat-card green"><div class="stat-label">Tersedia</div><div class="stat-value" id="stat-tersedia">-</div><div class="stat-sub">Siap ditransaksikan</div></div>
+          <div class="stat-card blue"><div class="stat-label">Booking Aktif</div><div class="stat-value" id="stat-booking">-</div><div class="stat-sub">Sedang dibooking</div></div>
+          <div class="stat-card red"><div class="stat-label">Total Agen</div><div class="stat-value" id="stat-agen">-</div><div class="stat-sub">Terdaftar</div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Properti Terbaru</div><button class="btn btn-ghost btn-sm" onclick="nav('properti')">Lihat Semua</button></div>
+            <table><thead><tr><th>Nama</th><th>Tipe</th><th>Status</th></tr></thead><tbody id="tbl-dashboard-properti"><tr class="loading-row"><td colspan="3">Memuat...</td></tr></tbody></table>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">Transaksi Terbaru</div><button class="btn btn-ghost btn-sm" onclick="nav('transaksi')">Lihat Semua</button></div>
+            <table><thead><tr><th>ID</th><th>Pembeli</th><th>Tipe</th></tr></thead><tbody id="tbl-dashboard-trx"><tr class="loading-row"><td colspan="3">Memuat...</td></tr></tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROPERTI -->
+    <div class="page" id="page-properti">
+      <div class="topbar">
+        <div><div class="topbar-title">Properti</div><div class="topbar-sub">Kelola data properti <span class="api-tag">GET/POST/DELETE /api/properti</span></div></div>
+        <button class="btn btn-primary" onclick="openModal('modal-properti')">+ Tambah Properti</button>
+      </div>
+      <div style="padding:28px 32px;">
+        <div class="search-bar">
+          <input class="search-input" type="text" id="search-properti" placeholder="Cari nama unit..." oninput="renderProperti()">
+          <select class="search-input" style="width:160px;" id="filter-tipe" onchange="renderProperti()"><option value="">Semua Tipe</option><option>RUMAH</option><option>APARTEMEN</option><option>TANAH</option></select>
+          <select class="search-input" style="width:160px;" id="filter-status" onchange="renderProperti()"><option value="">Semua Status</option><option>TERSEDIA</option><option>BOOKING</option><option>TERJUAL</option></select>
+        </div>
+        <div class="card"><table><thead><tr><th>ID</th><th>Nama Unit</th><th>Tipe</th><th>Status</th><th>Agen</th><th>Detail</th><th></th></tr></thead><tbody id="tbl-properti"><tr class="loading-row"><td colspan="7">Memuat dari database...</td></tr></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- AGEN -->
+    <div class="page" id="page-agen">
+      <div class="topbar">
+        <div><div class="topbar-title">Agen</div><div class="topbar-sub">Hierarki agen (recursive) <span class="api-tag">GET /api/agen</span></div></div>
+        <button class="btn btn-primary" onclick="openModal('modal-agen')">+ Tambah Agen</button>
+      </div>
+      <div style="padding:28px 32px;">
+        <div class="card"><table><thead><tr><th>ID</th><th>Nama</th><th>Lisensi</th><th>Supervisor</th><th>Total Properti</th><th></th></tr></thead><tbody id="tbl-agen"><tr class="loading-row"><td colspan="6">Memuat...</td></tr></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- PEMBELI -->
+    <div class="page" id="page-pembeli">
+      <div class="topbar">
+        <div><div class="topbar-title">Pembeli</div><div class="topbar-sub">Data pembeli <span class="api-tag">GET /api/pembeli</span></div></div>
+        <button class="btn btn-primary" onclick="openModal('modal-pembeli')">+ Tambah Pembeli</button>
+      </div>
+      <div style="padding:28px 32px;">
+        <div class="card"><table><thead><tr><th>ID</th><th>Nama</th><th>Telepon</th><th>Email</th><th>Total Transaksi</th><th></th></tr></thead><tbody id="tbl-pembeli"><tr class="loading-row"><td colspan="6">Memuat...</td></tr></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- TRANSAKSI -->
+    <div class="page" id="page-transaksi">
+      <div class="topbar">
+        <div><div class="topbar-title">Semua Transaksi</div><div class="topbar-sub">Riwayat booking & jual beli <span class="api-tag">GET /api/transaksi</span></div></div>
+        <button class="btn btn-primary" onclick="openModal('modal-transaksi')">+ Buat Transaksi</button>
+      </div>
+      <div style="padding:28px 32px;">
+        <div class="card"><table><thead><tr><th>ID</th><th>Tanggal</th><th>Tipe</th><th>Pembeli</th><th>Properti</th><th>Agen</th><th>Pembayaran</th></tr></thead><tbody id="tbl-transaksi"><tr class="loading-row"><td colspan="7">Memuat...</td></tr></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- BOOKING -->
+    <div class="page" id="page-booking">
+      <div class="topbar"><div><div class="topbar-title">Booking</div><div class="topbar-sub">Transaksi sewa/booking <span class="api-tag">GET /api/transaksi/booking</span></div></div></div>
+      <div style="padding:28px 32px;"><div class="card"><table><thead><tr><th>ID Transaksi</th><th>Pembeli</th><th>Properti</th><th>Mulai</th><th>Selesai</th><th>Durasi</th><th>Bayar</th></tr></thead><tbody id="tbl-booking"><tr class="loading-row"><td colspan="7">Memuat...</td></tr></tbody></table></div></div>
+    </div>
+
+    <!-- JUAL BELI -->
+    <div class="page" id="page-jualBeli">
+      <div class="topbar"><div><div class="topbar-title">Jual Beli</div><div class="topbar-sub">Transaksi pembelian <span class="api-tag">GET /api/transaksi/jual-beli</span></div></div></div>
+      <div style="padding:28px 32px;"><div class="card"><table><thead><tr><th>ID Transaksi</th><th>Pembeli</th><th>Properti</th><th>Harga Jual</th><th>Notaris</th><th>Total</th><th>Diskon</th></tr></thead><tbody id="tbl-jualBeli"><tr class="loading-row"><td colspan="7">Memuat...</td></tr></tbody></table></div></div>
+    </div>
+
+  </main>
+</div>
+
+<!-- MODAL PROPERTI -->
+<div class="modal-overlay" id="modal-properti">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">Tambah Properti</div><button class="modal-close" onclick="closeModal('modal-properti')">×</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label class="form-label">ID Properti</label><input class="form-input" id="f-pr-id" placeholder="PR007"></div>
+        <div class="form-group"><label class="form-label">Tipe Properti</label><select class="form-input" id="f-pr-tipe" onchange="toggleSubtypeFields()"><option>RUMAH</option><option>APARTEMEN</option><option>TANAH</option></select></div>
+        <div class="form-group form-full"><label class="form-label">Nama Unit</label><input class="form-input" id="f-pr-nama" placeholder="Nama properti..."></div>
+        <div class="form-group form-full"><label class="form-label">Deskripsi</label><input class="form-input" id="f-pr-desk" placeholder="Deskripsi singkat..."></div>
+        <div class="form-group"><label class="form-label">Status</label><select class="form-input" id="f-pr-status"><option>TERSEDIA</option><option>BOOKING</option><option>TERJUAL</option></select></div>
+        <div class="form-group"><label class="form-label">Agen</label><select class="form-input" id="f-pr-agen"></select></div>
+
+        <!-- RUMAH fields -->
+        <div class="form-group sub-rumah"><label class="form-label">Jumlah Lantai</label><input class="form-input" type="number" id="f-pr-lantai" placeholder="2"></div>
+        <div class="form-group sub-rumah"><label class="form-label">Jumlah Kamar</label><input class="form-input" type="number" id="f-pr-kamar" placeholder="3"></div>
+        <!-- APARTEMEN fields -->
+        <div class="form-group sub-apartemen" style="display:none"><label class="form-label">Nomor Unit</label><input class="form-input" id="f-pr-nomorunit" placeholder="5A"></div>
+        <div class="form-group sub-apartemen" style="display:none"><label class="form-label">Fasilitas</label><input class="form-input" id="f-pr-fasilitas" placeholder="Kolam Renang, Gym"></div>
+        <!-- TANAH fields -->
+        <div class="form-group sub-tanah" style="display:none"><label class="form-label">Luas (m²)</label><input class="form-input" type="number" id="f-pr-luas" placeholder="500"></div>
+        <div class="form-group sub-tanah" style="display:none"><label class="form-label">Zona Peruntukan</label><input class="form-input" id="f-pr-zona" placeholder="Perumahan"></div>
+      </div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('modal-properti')">Batal</button><button class="btn btn-primary" onclick="addProperti()">Simpan ke Database</button></div>
+  </div>
+</div>
+
+<!-- MODAL AGEN -->
+<div class="modal-overlay" id="modal-agen">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">Tambah Agen</div><button class="modal-close" onclick="closeModal('modal-agen')">×</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label class="form-label">ID Agen</label><input class="form-input" id="f-ag-id" placeholder="AG006"></div>
+        <div class="form-group"><label class="form-label">Lisensi</label><input class="form-input" id="f-ag-lis" placeholder="LIS-2024-006"></div>
+        <div class="form-group form-full"><label class="form-label">Nama Agen</label><input class="form-input" id="f-ag-nama" placeholder="Nama lengkap agen..."></div>
+        <div class="form-group form-full"><label class="form-label">Supervisor (opsional)</label><select class="form-input" id="f-ag-sup"><option value="">— Tidak ada —</option></select></div>
+      </div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('modal-agen')">Batal</button><button class="btn btn-primary" onclick="addAgen()">Simpan ke Database</button></div>
+  </div>
+</div>
+
+<!-- MODAL PEMBELI -->
+<div class="modal-overlay" id="modal-pembeli">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">Tambah Pembeli</div><button class="modal-close" onclick="closeModal('modal-pembeli')">×</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label class="form-label">ID Pembeli</label><input class="form-input" id="f-pb-id" placeholder="P006"></div>
+        <div class="form-group"><label class="form-label">Nomor Telepon</label><input class="form-input" id="f-pb-tlp" placeholder="081234567890"></div>
+        <div class="form-group form-full"><label class="form-label">Nama Lengkap</label><input class="form-input" id="f-pb-nama" placeholder="Nama lengkap..."></div>
+        <div class="form-group form-full"><label class="form-label">Email (opsional)</label><input class="form-input" id="f-pb-email" placeholder="email@example.com"></div>
+      </div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('modal-pembeli')">Batal</button><button class="btn btn-primary" onclick="addPembeli()">Simpan ke Database</button></div>
+  </div>
+</div>
+
+<!-- MODAL TRANSAKSI -->
+<div class="modal-overlay" id="modal-transaksi">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">Buat Transaksi</div><button class="modal-close" onclick="closeModal('modal-transaksi')">×</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label class="form-label">ID Transaksi</label><input class="form-input" id="f-trx-id" placeholder="TRX006"></div>
+        <div class="form-group"><label class="form-label">Tipe</label><select class="form-input" id="f-trx-tipe" onchange="toggleTrxDetail()"><option>BOOKING</option><option>JUAL_BELI</option></select></div>
+        <div class="form-group"><label class="form-label">Tanggal</label><input class="form-input" type="date" id="f-trx-tgl"></div>
+        <div class="form-group"><label class="form-label">Diskon (Rp)</label><input class="form-input" id="f-trx-diskon" placeholder="0"></div>
+        <div class="form-group"><label class="form-label">Pembeli</label><select class="form-input" id="f-trx-pembeli"></select></div>
+        <div class="form-group"><label class="form-label">Properti (status TERSEDIA)</label><select class="form-input" id="f-trx-properti"></select></div>
+        <div id="trx-booking-fields" class="form-group"><label class="form-label">Tanggal Mulai</label><input class="form-input" type="date" id="f-trx-mulai"></div>
+        <div id="trx-booking-fields2" class="form-group"><label class="form-label">Tanggal Selesai</label><input class="form-input" type="date" id="f-trx-selesai"></div>
+        <div id="trx-jual-fields" class="form-group" style="display:none"><label class="form-label">Harga Jual (Rp)</label><input class="form-input" id="f-trx-harga" placeholder="500000000"></div>
+        <div id="trx-jual-fields2" class="form-group" style="display:none"><label class="form-label">Biaya Notaris (Rp)</label><input class="form-input" id="f-trx-notaris" placeholder="10000000"></div>
+        <div class="form-group"><label class="form-label">Metode Bayar</label><select class="form-input" id="f-trx-metode"><option>Transfer Bank</option><option>QRIS</option><option>Virtual Account</option></select></div>
+      </div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('modal-transaksi')">Batal</button><button class="btn btn-primary" onclick="addTransaksi()">Simpan ke Database</button></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ============================================================
+// FRONTEND — semua data diambil dari API, TIDAK ADA data dummy
+// di sini. Setiap render*() fungsi melakukan fetch() ke backend.
+// ============================================================
+const API = '/api';
+const $ = id => document.getElementById(id);
+const fmt = n => new Intl.NumberFormat('id-ID').format(n||0);
+
+function toast(msg, err=false) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'show' + (err?' error':'');
+  setTimeout(()=> t.className = '', 3000);
+}
+
+// Wrapper fetch — semua request API lewat sini
+async function api(path, options={}) {
+  const res = await fetch(API + path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...options
+  });
+  const json = await res.json();
+  if (!json.success) throw new Error(json.message || 'Request gagal');
+  return json.data;
+}
+
+// Cek koneksi backend <-> database saat halaman dibuka
+async function checkConnection() {
+  try {
+    await api('/transaksi/stats');
+    $('conn-dot').className = 'conn-dot ok';
+    $('conn-text').textContent = 'Terhubung ke PostgreSQL';
+  } catch (e) {
+    $('conn-dot').className = 'conn-dot bad';
+    $('conn-text').textContent = 'Gagal terhubung ke server';
+  }
+}
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function nav(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  $('page-'+page).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if(n.getAttribute('onclick').includes("'"+page+"'")) n.classList.add('active');
+  });
+  renderPage(page);
+}
+
+function renderPage(p) {
+  const map = { dashboard: renderDashboard, properti: renderProperti, agen: renderAgen,
+    pembeli: renderPembeli, transaksi: renderTransaksi, booking: renderBooking, jualBeli: renderJualBeli };
+  if(map[p]) map[p]();
+}
+
+function badge(text, cls) { return `<span class="badge badge-${cls.toLowerCase()}">${text}</span>`; }
+function tipeBadge(t) { return t==='RUMAH'?badge('RUMAH','rumah'):t==='APARTEMEN'?badge('APARTEMEN','apartemen'):badge('TANAH','tanah'); }
+function statusBadge(s) { return s==='TERSEDIA'?badge('TERSEDIA','tersedia'):s==='BOOKING'?badge('BOOKING','booking'):badge('TERJUAL','terjual'); }
+function trxBadge(t) { return t==='BOOKING'?badge('BOOKING','booking'):badge('JUAL BELI','jual'); }
+
+// ============================================================
+// RENDER — semua ambil data via fetch ke API
+// ============================================================
+async function renderDashboard() {
+  try {
+    const stats = await api('/transaksi/stats');
+    $('stat-total-properti').textContent = stats.total_properti;
+    $('stat-tersedia').textContent = stats.tersedia;
+    $('stat-booking').textContent = stats.booking;
+    $('stat-agen').textContent = stats.total_agen;
+
+    const properti = await api('/properti');
+    $('tbl-dashboard-properti').innerHTML = properti.slice(0,4).map(p=>
+      `<tr><td>${p.nama_unit}</td><td>${tipeBadge(p.tipe_properti)}</td><td>${statusBadge(p.status_ketersediaan)}</td></tr>`
+    ).join('') || '<tr class="loading-row"><td colspan="3">Belum ada data</td></tr>';
+
+    const transaksi = await api('/transaksi');
+    $('tbl-dashboard-trx').innerHTML = transaksi.slice(0,4).map(t=>
+      `<tr><td style="color:var(--accent);font-weight:600">${t.id_transaksi}</td><td>${t.nama_pembeli}</td><td>${trxBadge(t.tipe_transaksi)}</td></tr>`
+    ).join('') || '<tr class="loading-row"><td colspan="3">Belum ada data</td></tr>';
+  } catch(e) { toast('Gagal memuat dashboard: ' + e.message, true); }
+}
+
+async function renderProperti() {
+  try {
+    const data = await api('/properti');
+    const q = $('search-properti').value.toLowerCase();
+    const tp = $('filter-tipe').value;
+    const st = $('filter-status').value;
+    const rows = data.filter(p =>
+      (!q || p.nama_unit.toLowerCase().includes(q)) &&
+      (!tp || p.tipe_properti === tp) &&
+      (!st || p.status_ketersediaan === st)
+    );
+    $('tbl-properti').innerHTML = rows.map(p=>`
+      <tr>
+        <td style="color:var(--accent);font-weight:600">${p.id_properti}</td>
+        <td>${p.nama_unit}</td>
+        <td>${tipeBadge(p.tipe_properti)}</td>
+        <td>${statusBadge(p.status_ketersediaan)}</td>
+        <td>${p.nama_agen}</td>
+        <td style="color:var(--muted);font-size:12px">${p.detail||'-'}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="deleteProperti('${p.id_properti}')">Hapus</button></td>
+      </tr>`).join('') || `<tr class="loading-row"><td colspan="7">Tidak ada data</td></tr>`;
+  } catch(e) { toast('Gagal memuat properti: ' + e.message, true); }
+}
+
+async function renderAgen() {
+  try {
+    const data = await api('/agen');
+    $('tbl-agen').innerHTML = data.map(a=>`
+      <tr>
+        <td style="color:var(--accent);font-weight:600">${a.id_agen}</td>
+        <td>${a.nama_agen}</td>
+        <td style="color:var(--muted);font-size:12px">${a.lisensi||'—'}</td>
+        <td>${a.nama_supervisor || '<span style="color:var(--muted)">—</span>'}</td>
+        <td>${a.total_properti}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="deleteAgen('${a.id_agen}')">Hapus</button></td>
+      </tr>`).join('');
+  } catch(e) { toast('Gagal memuat agen: ' + e.message, true); }
+}
+
+async function renderPembeli() {
+  try {
+    const data = await api('/pembeli');
+    $('tbl-pembeli').innerHTML = data.map(p=>`
+      <tr>
+        <td style="color:var(--accent);font-weight:600">${p.id_pembeli}</td>
+        <td>${p.nama_lengkap}</td>
+        <td>${p.nomer_telfon}</td>
+        <td style="color:var(--muted)">${p.alamat_email||'—'}</td>
+        <td>${p.total_transaksi}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="deletePembeli('${p.id_pembeli}')">Hapus</button></td>
+      </tr>`).join('');
+  } catch(e) { toast('Gagal memuat pembeli: ' + e.message, true); }
+}
+
+async function renderTransaksi() {
+  try {
+    const data = await api('/transaksi');
+    $('tbl-transaksi').innerHTML = data.map(t=>`
+      <tr>
+        <td style="color:var(--accent);font-weight:600">${t.id_transaksi}</td>
+        <td>${new Date(t.tanggal_transaksi).toLocaleDateString('id-ID')}</td>
+        <td>${trxBadge(t.tipe_transaksi)}</td>
+        <td>${t.nama_pembeli}</td>
+        <td style="font-size:12px">${t.properti}</td>
+        <td style="font-size:12px">${t.nama_agen||'—'}</td>
+        <td style="font-size:12px;color:var(--muted)">${t.metode_bayar||'—'}</td>
+      </tr>`).join('');
+  } catch(e) { toast('Gagal memuat transaksi: ' + e.message, true); }
+}
+
+async function renderBooking() {
+  try {
+    const data = await api('/transaksi/booking');
+    $('tbl-booking').innerHTML = data.map(d=>`
+      <tr>
+        <td style="color:var(--accent);font-weight:600">${d.id_transaksi}</td>
+        <td>${d.nama_lengkap}</td>
+        <td style="font-size:12px">${d.nama_unit}</td>
+        <td>${new Date(d.tanggal_mulai).toLocaleDateString('id-ID')}</td>
+        <td>${new Date(d.tanggal_selesai).toLocaleDateString('id-ID')}</td>
+        <td>${badge(d.durasi_hari+' hari','booking')}</td>
+        <td style="color:var(--muted);font-size:12px">${d.metode_bayar||'—'}</td>
+      </tr>`).join('') || '<tr class="loading-row"><td colspan="7">Belum ada booking</td></tr>';
+  } catch(e) { toast('Gagal memuat booking: ' + e.message, true); }
+}
+
+async function renderJualBeli() {
+  try {
+    const data = await api('/transaksi/jual-beli');
+    $('tbl-jualBeli').innerHTML = data.map(d=>`
+      <tr>
+        <td style="color:var(--accent);font-weight:600">${d.id_transaksi}</td>
+        <td>${d.nama_lengkap}</td>
+        <td style="font-size:12px">${d.nama_unit}</td>
+        <td>Rp ${fmt(d.harga_jual)}</td>
+        <td>Rp ${fmt(d.biaya_notaris)}</td>
+        <td style="font-weight:600;color:var(--success)">Rp ${fmt(d.total)}</td>
+        <td style="color:var(--warning)">Rp ${fmt(d.diskon)}</td>
+      </tr>`).join('') || '<tr class="loading-row"><td colspan="7">Belum ada jual beli</td></tr>';
+  } catch(e) { toast('Gagal memuat jual beli: ' + e.message, true); }
+}
+
+// ============================================================
+// MODAL
+// ============================================================
+async function openModal(id) {
+  try {
+    if(id==='modal-properti') {
+      const agen = await api('/agen');
+      $('f-pr-agen').innerHTML = agen.map(a=>`<option value="${a.id_agen}">${a.nama_agen}</option>`).join('');
+      toggleSubtypeFields();
+    }
+    if(id==='modal-agen') {
+      const agen = await api('/agen');
+      $('f-ag-sup').innerHTML = '<option value="">— Tidak ada —</option>' + agen.map(a=>`<option value="${a.id_agen}">${a.nama_agen}</option>`).join('');
+    }
+    if(id==='modal-transaksi') {
+      const pembeli = await api('/pembeli');
+      const properti = await api('/properti');
+      $('f-trx-pembeli').innerHTML = pembeli.map(p=>`<option value="${p.id_pembeli}">${p.nama_lengkap}</option>`).join('');
+      $('f-trx-properti').innerHTML = properti.filter(p=>p.status_ketersediaan==='TERSEDIA').map(p=>`<option value="${p.id_properti}">${p.nama_unit}</option>`).join('');
+      $('f-trx-tgl').value = new Date().toISOString().split('T')[0];
+    }
+    $(id).classList.add('open');
+  } catch(e) { toast('Gagal memuat data form: ' + e.message, true); }
+}
+function closeModal(id) { $(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(m=>m.addEventListener('click',e=>{ if(e.target===m) m.classList.remove('open'); }));
+
+function toggleSubtypeFields() {
+  const tipe = $('f-pr-tipe').value;
+  document.querySelectorAll('.sub-rumah').forEach(el=>el.style.display = tipe==='RUMAH'?'':'none');
+  document.querySelectorAll('.sub-apartemen').forEach(el=>el.style.display = tipe==='APARTEMEN'?'':'none');
+  document.querySelectorAll('.sub-tanah').forEach(el=>el.style.display = tipe==='TANAH'?'':'none');
+}
+
+function toggleTrxDetail() {
+  const isBook = $('f-trx-tipe').value === 'BOOKING';
+  ['trx-booking-fields','trx-booking-fields2'].forEach(id=>$(id).style.display = isBook?'':'none');
+  ['trx-jual-fields','trx-jual-fields2'].forEach(id=>$(id).style.display = isBook?'none':'');
+}
+
+// ============================================================
+// CRUD ACTIONS — semua kirim request ke backend (POST/DELETE)
+// ============================================================
+async function addProperti() {
+  const tipe = $('f-pr-tipe').value;
+  const payload = {
+    id_properti: $('f-pr-id').value.trim(),
+    nama_unit: $('f-pr-nama').value.trim(),
+    deskripsi: $('f-pr-desk').value.trim(),
+    status_ketersediaan: $('f-pr-status').value,
+    tipe_properti: tipe,
+    id_agen: $('f-pr-agen').value,
+  };
+  if(!payload.id_properti || !payload.nama_unit) return toast('ID dan Nama wajib diisi!', true);
+
+  if(tipe==='RUMAH') {
+    payload.jumlah_lantai = Number($('f-pr-lantai').value)||1;
+    payload.jumlah_kamar = Number($('f-pr-kamar').value)||1;
+  } else if(tipe==='APARTEMEN') {
+    payload.nomor_unit = $('f-pr-nomorunit').value.trim();
+    payload.fasilitas = $('f-pr-fasilitas').value.trim();
+  } else if(tipe==='TANAH') {
+    payload.luas_m2 = Number($('f-pr-luas').value)||0;
+    payload.zona_peruntukan = $('f-pr-zona').value.trim();
+  }
+
+  try {
+    await api('/properti', { method:'POST', body: JSON.stringify(payload) });
+    closeModal('modal-properti');
+    renderProperti();
+    renderDashboard();
+    toast('✅ Properti berhasil disimpan ke database!');
+  } catch(e) { toast('❌ ' + e.message, true); }
+}
+
+async function deleteProperti(id) {
+  if(!confirm('Yakin hapus properti ' + id + '? (subtype ikut terhapus karena CASCADE)')) return;
+  try {
+    await api('/properti/'+id, { method:'DELETE' });
+    renderProperti();
+    renderDashboard();
+    toast('🗑️ Properti dihapus dari database');
+  } catch(e) { toast('❌ ' + e.message, true); }
+}
+
+async function addAgen() {
+  const payload = {
+    id_agen: $('f-ag-id').value.trim(),
+    nama_agen: $('f-ag-nama').value.trim(),
+    lisensi: $('f-ag-lis').value.trim(),
+    supervisor_id: $('f-ag-sup').value || null,
+  };
+  if(!payload.id_agen || !payload.nama_agen) return toast('ID dan Nama wajib diisi!', true);
+  try {
+    await api('/agen', { method:'POST', body: JSON.stringify(payload) });
+    closeModal('modal-agen');
+    renderAgen();
+    toast('✅ Agen berhasil disimpan ke database!');
+  } catch(e) { toast('❌ ' + e.message, true); }
+}
+
+async function deleteAgen(id) {
+  if(!confirm('Yakin hapus agen ' + id + '?')) return;
+  try {
+    await api('/agen/'+id, { method:'DELETE' });
+    renderAgen();
+    toast('🗑️ Agen dihapus');
+  } catch(e) { toast('❌ ' + e.message, true); }
+}
+
+async function addPembeli() {
+  const payload = {
+    id_pembeli: $('f-pb-id').value.trim(),
+    nama_lengkap: $('f-pb-nama').value.trim(),
+    nomer_telfon: $('f-pb-tlp').value.trim(),
+    alamat_email: $('f-pb-email').value.trim(),
+  };
+  if(!payload.id_pembeli || !payload.nama_lengkap || !payload.nomer_telfon) return toast('ID, Nama, dan Telepon wajib diisi!', true);
+  try {
+    await api('/pembeli', { method:'POST', body: JSON.stringify(payload) });
+    closeModal('modal-pembeli');
+    renderPembeli();
+    toast('✅ Pembeli berhasil disimpan ke database!');
+  } catch(e) { toast('❌ ' + e.message, true); }
+}
+
+async function deletePembeli(id) {
+  if(!confirm('Yakin hapus pembeli ' + id + '?')) return;
+  try {
+    await api('/pembeli/'+id, { method:'DELETE' });
+    renderPembeli();
+    toast('🗑️ Pembeli dihapus');
+  } catch(e) { toast('❌ ' + e.message, true); }
+}
+
+async function addTransaksi() {
+  const tipe = $('f-trx-tipe').value;
+  const payload = {
+    id_transaksi: $('f-trx-id').value.trim(),
+    tanggal_transaksi: $('f-trx-tgl').value,
+    diskon: Number($('f-trx-diskon').value)||0,
+    tipe_transaksi: tipe,
+    id_pembeli: $('f-trx-pembeli').value,
+    id_properti: $('f-trx-properti').value,
+    id_bayar: 'PAY' + Date.now().toString().slice(-6),
+    metode_bayar: $('f-trx-metode').value,
+  };
+  if(!payload.id_transaksi || !payload.id_pembeli || !payload.id_properti) return toast('Semua field wajib diisi!', true);
+
+  if(tipe==='BOOKING') {
+    payload.tanggal_mulai = $('f-trx-mulai').value;
+    payload.tanggal_selesai = $('f-trx-selesai').value;
+    if(!payload.tanggal_mulai || !payload.tanggal_selesai) return toast('Tanggal booking wajib diisi!', true);
+  } else {
+    payload.harga_jual = Number($('f-trx-harga').value);
+    payload.biaya_notaris = Number($('f-trx-notaris').value)||0;
+    if(!payload.harga_jual) return toast('Harga jual wajib diisi!', true);
+  }
+
+  try {
+    await api('/transaksi', { method:'POST', body: JSON.stringify(payload) });
+    closeModal('modal-transaksi');
+    renderTransaksi();
+    renderDashboard();
+    toast('✅ Transaksi berhasil disimpan ke database!');
+  } catch(e) { toast('❌ ' + e.message, true); }
+}
+
+// ============================================================
+// INIT
+// ============================================================
+checkConnection();
+renderDashboard();
+</script>
+</body>
+</html>
